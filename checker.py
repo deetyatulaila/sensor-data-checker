@@ -48,10 +48,27 @@ def find_stuck(values, count):
     return run_length >= count
 
 
+def find_problems(data):
+    """Run all four checks on every sensor and return a table of problems."""
+    rows = []
+    for sensor in LIMITS:
+        values = data[sensor]
+        low, high = LIMITS[sensor]
+        out_of_range = find_out_of_range(values, low, high)
+        believable = values.where(~out_of_range)
+        checks = {
+            "missing": find_missing(values),
+            "out of range": out_of_range,
+            "spike": find_spikes(believable, MAX_JUMP[sensor]),
+            "stuck": find_stuck(values, STUCK_COUNT),
+        }
+        for problem, flagged in checks.items():
+            for row in data.index[flagged]:
+                rows.append([data["time"][row], sensor, values[row], problem])
+    return pd.DataFrame(rows, columns=["time", "sensor", "value", "problem"])
+
+
 if __name__ == "__main__":
     readings = load_readings("simulated_readings.csv")
-    for sensor in LIMITS:
-        stuck = find_stuck(readings[sensor], STUCK_COUNT)
-        print(sensor, "stuck:", stuck.sum())
-        if stuck.any():
-            print(readings[stuck])
+    problems = find_problems(readings)
+    print(problems)
