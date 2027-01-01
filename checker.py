@@ -1,3 +1,4 @@
+import matplotlib.pyplot as plt
 import pandas as pd
 
 # Lowest and highest believable value for each sensor
@@ -19,6 +20,14 @@ STUCK_COUNT = 5
 
 # How many readings to average together when smoothing
 SMOOTH_WINDOW = 3
+
+# Chart label for each sensor, and marker shape for each kind of problem
+LABELS = {
+    "pm25": "PM2.5 (µg/m³)",
+    "co2": "CO2 (ppm)",
+    "temperature": "Temperature (°C)",
+}
+MARKERS = {"missing": "s", "out of range": "v", "spike": "^", "stuck": "X"}
 
 
 def load_readings(path):
@@ -86,12 +95,48 @@ def smooth(values, window):
     return values.rolling(window, center=True, min_periods=1).mean()
 
 
+def save_chart(data, problems, path):
+    """Save a chart of each sensor with its flagged readings marked."""
+    clean = remove_flagged(data, problems)
+    fig, axes = plt.subplots(len(LIMITS), 1, figsize=(9, 9), sharex=True)
+    for ax, sensor in zip(axes, LIMITS):
+        smoothed = smooth(clean[sensor], SMOOTH_WINDOW)
+        ax.plot(data["time"], clean[sensor], "o", color="silver", label="good reading")
+        ax.plot(data["time"], smoothed, color="tab:blue", label="moving average")
+        for problem, marker in MARKERS.items():
+            matches = (problems["sensor"] == sensor) & (problems["problem"] == problem)
+            flagged = data["time"].isin(problems.loc[matches, "time"])
+            if flagged.any():
+                heights = data[sensor].fillna(smoothed)
+                ax.plot(data["time"][flagged], heights[flagged], marker,
+                        color="tab:red", markersize=8, label=problem)
+        ax.set_ylabel(LABELS[sensor])
+        ax.grid(alpha=0.3)
+        ax.legend(loc="center left", bbox_to_anchor=(1, 0.5))
+    axes[0].set_title("Simulated air-quality readings with problems marked")
+    axes[-1].set_xlabel("Day and time")
+    fig.autofmt_xdate()
+    fig.savefig(path, dpi=150, bbox_inches="tight")
+    plt.close(fig)
+
+
+def save_report(data, problems, path):
+    """Save a short text summary of the problems found."""
+    lines = ["Sensor data report (simulated data)", ""]
+    lines.append(f"Rows checked: {len(data)}")
+    lines.append(f"Readings flagged: {len(problems)}")
+    for problem in MARKERS:
+        count = (problems["problem"] == problem).sum()
+        lines.append(f"  {problem}: {count}")
+    lines.append("")
+    lines.append(problems.to_string(index=False))
+    with open(path, "w") as file:
+        file.write("\n".join(lines) + "\n")
+
+
 if __name__ == "__main__":
     readings = load_readings("simulated_readings.csv")
     problems = find_problems(readings)
-    print(problems)
-
-    clean = remove_flagged(readings, problems)
-    smoothed = smooth(clean["pm25"], SMOOTH_WINDOW)
-    comparison = pd.DataFrame({"raw": readings["pm25"], "smoothed": smoothed})
-    print(comparison.round(2))
+    save_chart(readings, problems, "chart.png")
+    save_report(readings, problems, "report.txt")
+    print(f"Found {len(problems)} problems. Saved chart.png and report.txt.")

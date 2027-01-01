@@ -1,0 +1,18 @@
+Sensor data report (simulated data)
+
+Rows checked: 20
+Readings flagged: 8
+  missing: 1
+  out of range: 1
+  spike: 1
+  stuck: 5
+
+               time      sensor  value      problem
+2026-01-15 09:30:00        pm25    NaN      missing
+2026-01-15 10:40:00        pm25   95.0        spike
+2026-01-15 10:10:00         co2  -50.0 out of range
+2026-01-15 11:00:00 temperature   22.3        stuck
+2026-01-15 11:10:00 temperature   22.3        stuck
+2026-01-15 11:20:00 temperature   22.3        stuck
+2026-01-15 11:30:00 temperature   22.3        stuck
+2026-01-15 11:40:00 temperature   22.3        stuck
