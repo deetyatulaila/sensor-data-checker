@@ -7,7 +7,12 @@ def load_readings(path):
     return data
 
 
+def find_missing(values):
+    """Return True for each reading that is missing."""
+    return values.isna()
+
+
 if __name__ == "__main__":
     readings = load_readings("simulated_readings.csv")
-    print(readings)
-    print(readings.dtypes)
+    missing = find_missing(readings["pm25"])
+    print(readings[missing])
