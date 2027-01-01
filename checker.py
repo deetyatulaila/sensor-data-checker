@@ -14,6 +14,9 @@ MAX_JUMP = {
     "temperature": 5,
 }
 
+# How many identical readings in a row count as a stuck sensor
+STUCK_COUNT = 5
+
 
 def load_readings(path):
     """Read a CSV of sensor readings and return it as a DataFrame."""
@@ -37,14 +40,18 @@ def find_spikes(values, max_jump):
     return (values - typical).abs() > max_jump
 
 
+def find_stuck(values, count):
+    """Return True for each reading in a run of count or more equal values."""
+    changed = values != values.shift()
+    run_number = changed.cumsum()
+    run_length = values.groupby(run_number).transform("size")
+    return run_length >= count
+
+
 if __name__ == "__main__":
     readings = load_readings("simulated_readings.csv")
     for sensor in LIMITS:
-        values = readings[sensor]
-        low, high = LIMITS[sensor]
-        out_of_range = find_out_of_range(values, low, high)
-        believable = values.where(~out_of_range)
-        spikes = find_spikes(believable, MAX_JUMP[sensor])
-        print(sensor, "spikes:", spikes.sum())
-        if spikes.any():
-            print(readings[spikes])
+        stuck = find_stuck(readings[sensor], STUCK_COUNT)
+        print(sensor, "stuck:", stuck.sum())
+        if stuck.any():
+            print(readings[stuck])
