@@ -33,6 +33,8 @@ MARKERS = {"missing": "s", "out of range": "v", "spike": "^", "stuck": "X"}
 def load_readings(path):
     """Read a CSV of sensor readings and return it as a DataFrame."""
     data = pd.read_csv(path, parse_dates=["time"])
+    if data.empty:
+        raise ValueError("The file has no readings in it")
     return data
 
 
