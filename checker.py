@@ -17,6 +17,9 @@ MAX_JUMP = {
 # How many identical readings in a row count as a stuck sensor
 STUCK_COUNT = 5
 
+# How many readings to average together when smoothing
+SMOOTH_WINDOW = 3
+
 
 def load_readings(path):
     """Read a CSV of sensor readings and return it as a DataFrame."""
@@ -68,7 +71,27 @@ def find_problems(data):
     return pd.DataFrame(rows, columns=["time", "sensor", "value", "problem"])
 
 
+def remove_flagged(data, problems):
+    """Return a copy of the data with every flagged reading blanked out."""
+    clean = data.copy()
+    for sensor in LIMITS:
+        bad_times = problems.loc[problems["sensor"] == sensor, "time"]
+        is_bad = data["time"].isin(bad_times)
+        clean[sensor] = data[sensor].where(~is_bad)
+    return clean
+
+
+def smooth(values, window):
+    """Return the moving average of a column of readings."""
+    return values.rolling(window, center=True, min_periods=1).mean()
+
+
 if __name__ == "__main__":
     readings = load_readings("simulated_readings.csv")
     problems = find_problems(readings)
     print(problems)
+
+    clean = remove_flagged(readings, problems)
+    smoothed = smooth(clean["pm25"], SMOOTH_WINDOW)
+    comparison = pd.DataFrame({"raw": readings["pm25"], "smoothed": smoothed})
+    print(comparison.round(2))
