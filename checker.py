@@ -7,6 +7,13 @@ LIMITS = {
     "temperature": (-40, 60),
 }
 
+# How far a reading may sit from its neighbours before it counts as a spike
+MAX_JUMP = {
+    "pm25": 30,
+    "co2": 200,
+    "temperature": 5,
+}
+
 
 def load_readings(path):
     """Read a CSV of sensor readings and return it as a DataFrame."""
@@ -24,11 +31,20 @@ def find_out_of_range(values, low, high):
     return (values < low) | (values > high)
 
 
+def find_spikes(values, max_jump):
+    """Return True for each reading far from the median of its neighbours."""
+    typical = values.rolling(5, center=True, min_periods=3).median()
+    return (values - typical).abs() > max_jump
+
+
 if __name__ == "__main__":
     readings = load_readings("simulated_readings.csv")
     for sensor in LIMITS:
+        values = readings[sensor]
         low, high = LIMITS[sensor]
-        bad = find_out_of_range(readings[sensor], low, high)
-        print(sensor, "out of range:", bad.sum())
-        if bad.any():
-            print(readings[bad])
+        out_of_range = find_out_of_range(values, low, high)
+        believable = values.where(~out_of_range)
+        spikes = find_spikes(believable, MAX_JUMP[sensor])
+        print(sensor, "spikes:", spikes.sum())
+        if spikes.any():
+            print(readings[spikes])
